@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<!-- Playables SDK -->
+<script>// Playables SDK v1.0.0
+// Game lifecycle bridge: rAF-based game-ready detection + event communication
+(function() {
+  'use strict';
+
+  // Idempotency: skip if already initialized (e.g., server-side injection
+  // followed by client-side inject-javascript via the Bloks webview component).
+  if (window.playablesSDK) return;
+
+  var HANDLER_NAME = 'playablesGameEventHandler';
+  var ANDROID_BRIDGE_NAME = '_MetaPlayablesBridge';
+  var RAF_FRAME_THRESHOLD = 3;
+
+  var gameReadySent = false;
+  var firstInteractionSent = false;
+  var errorSent = false;
+  var frameCount = 0;
+  var originalRAF = window.requestAnimationFrame;
+
+  // --- Transport Layer ---
+
+  function hasIOSBridge() {
+    return !!(window.webkit &&
+              window.webkit.messageHandlers &&
+              window.webkit.messageHandlers[HANDLER_NAME]);
+  }
+
+  function hasAndroidBridge() {
+    return !!(window[ANDROID_BRIDGE_NAME] &&
+              typeof window[ANDROID_BRIDGE_NAME].postEvent === 'function');
+  }
+
+  function isInIframe() {
+    return !!(window.parent && window.parent !== window);
+  }
+
+  function sendEvent(eventName, payload) {
+    var message = {
+      type: eventName,
+      payload: payload || {},
+      timestamp: Date.now()
+    };
+
+    if (hasIOSBridge()) {
+      try {
+        window.webkit.messageHandlers[HANDLER_NAME].postMessage(message);
+      } catch (e) { /* ignore */ }
+      return;
+    }
+
+    if (hasAndroidBridge()) {
+    try {
+      var p = payload || {};
+      p.__secureToken = window.__fbAndroidBridgeAuthToken || '';
+      p.timestamp = message.timestamp;
+      window[ANDROID_BRIDGE_NAME].postEvent(
+        eventName,
+        JSON.stringify(p)
+      );
+    } catch (e) { /* ignore */ }
+    return;
+  }
+
+    if (isInIframe()) {
+      try {
+        window.parent.postMessage(message, '*');
+      } catch (e) { /* ignore */ }
+      return;
+    }
+  }
+
+  // --- rAF Game-Ready Detection ---
+
+  function onFrame() {
+    if (gameReadySent) return;
+
+    frameCount++;
+    if (frameCount >= RAF_FRAME_THRESHOLD) {
+      gameReadySent = true;
+      sendEvent('game_ready', {
+        frame_count: frameCount,
+        detected_at: Date.now()
+      });
+      return;
+    }
+
+    originalRAF.call(window, onFrame);
+  }
+
+  if (originalRAF) {
+    window.requestAnimationFrame = function(callback) {
+      if (!gameReadySent) {
+        return originalRAF.call(window, function(timestamp) {
+          frameCount++;
+          if (frameCount >= RAF_FRAME_THRESHOLD && !gameReadySent) {
+            gameReadySent = true;
+            sendEvent('game_ready', {
+              frame_count: frameCount,
+              detected_at: Date.now()
+            });
+          }
+          callback(timestamp);
+        });
+      }
+      return originalRAF.call(window, callback);
+    };
+  }
+
+  // --- First User Interaction Detection ---
+
+  function setupFirstInteractionDetection() {
+    var events = ['touchstart', 'mousedown', 'keydown'];
+
+    function onFirstInteraction() {
+      if (firstInteractionSent) return;
+      firstInteractionSent = true;
+      sendEvent('user_interaction_start', null);
+
+      for (var i = 0; i < events.length; i++) {
+        document.removeEventListener(events[i], onFirstInteraction, true);
+      }
+    }
+
+    for (var i = 0; i < events.length; i++) {
+      document.addEventListener(events[i], onFirstInteraction, true);
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', setupFirstInteractionDetection);
+  } else {
+    setupFirstInteractionDetection();
+  }
+
+  // --- Auto Error Capture ---
+
+  window.addEventListener('error', function(event) {
+    if (errorSent) return;
+    errorSent = true;
+    sendEvent('error', {
+      message: event.message || 'Unknown error',
+      source: event.filename || '',
+      lineno: event.lineno || 0,
+      colno: event.colno || 0,
+      auto_captured: true
+    });
+  });
+
+  window.addEventListener('unhandledrejection', function(event) {
+    if (errorSent) return;
+    errorSent = true;
+    var reason = event.reason;
+    sendEvent('error', {
+      message: (reason instanceof Error) ? reason.message : String(reason),
+      type: 'unhandled_promise_rejection',
+      auto_captured: true
+    });
+  });
+
+  // --- Public API ---
+
+  window.playablesSDK = {
+    complete: function(score) {
+      sendEvent('game_ended', {
+        score: score,
+        completed: true
+      });
+    },
+
+    error: function(message) {
+      if (errorSent) return;
+      errorSent = true;
+      sendEvent('error', {
+        message: message || 'Unknown error',
+        auto_captured: false
+      });
+    },
+
+    sendEvent: function(eventName, payload) {
+      if (!eventName || typeof eventName !== 'string') return;
+      sendEvent(eventName, payload);
+    }
+  };
+
+  // Kick off rAF detection in case no game code calls rAF immediately
+  if (originalRAF) {
+    originalRAF.call(window, onFrame);
+  }
+})();</script>
+<script>window.Intl=window.Intl||{};Intl.t=function(s){return(Intl._locale&&Intl._locale[s])||s;};</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Personal Blog Website - Bengali Modern Portfolio">
+    <title>আমার ব্যক্তিগত ব্লগ</title>
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --secondary: #ec4899;
+            --bg-dark: #0f172a;
+            --bg-card: rgba(255, 255, 255, 0.05);
+            --bg-glass: rgba(255, 255, 255, 0.08);
+            --text-main: #e2e8f0;
+            --text-muted: #94a3b8;
+            --border: rgba(255, 255, 255, 0.1);
+            --success: #10b981;
+            --danger: #ef4444;
+            --shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+            --gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        body {
+            font-family: 'Hind Siliguri', sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-main);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(-45deg, #0f172a, #1e1b4b, #312e81, #1e1b4b);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            z-index: -1;
+        }
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        .container { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+        .glass-card {
+            background: var(--bg-glass);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-radius: 20px;
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            padding: 30px;
+            transition: all 0.3s ease;
+        }
+        .glass-card:hover { transform: translateY(-5px); box-shadow: 0 12px 40px 0 rgba(99, 102, 241, 0.3); }
+        .section-title {
+            font-size: 2rem; font-weight: 700; margin-bottom: 30px;
+            background: linear-gradient(90deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            display: inline-block;
+        }
+        .btn {
+            padding: 12px 28px; border: none; border-radius: 50px;
+            font-family: 'Hind Siliguri', sans-serif; font-weight: 600; font-size: 1rem;
+            cursor: pointer; transition: all 0.3s ease; position: relative; overflow: hidden;
+        }
+        .btn-primary { background: var(--gradient); color: white; }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 10px 20px rgba(99, 102, 241, 0.4); }
+        .navbar {
+            position: sticky; top: 0; z-index: 1000; padding: 15px 0;
+            background: rgba(15, 23, 42, 0.7); backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border);
+        }
+        .nav-content { display: flex; justify-content: space-between; align-items: center; }
+        .logo {
+            font-size: 1.8rem; font-weight: 700; background: var(--gradient);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .nav-links { display: flex; gap: 30px; list-style: none; }
+        .nav-links a { color: var(--text-main); text-decoration: none; font-weight: 500; transition: color 0.3s; }
+        .nav-links a:hover { color: var(--primary); }
+        .hero { padding: 80px 0; }
+        .hero-content { display: grid; grid-template-columns: 1fr 2fr; gap: 50px; align-items: center; }
+        .profile-img {
+            width: 100%; max-width: 350px; aspect-ratio: 1; border-radius: 30px; object-fit: cover;
+            border: 3px solid var(--primary); box-shadow: 0 0 40px rgba(99, 102, 241, 0.5);
+            animation: float 3s ease-in-out infinite;
+        }
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+        .about-text h2 { font-size: 2.5rem; margin-bottom: 15px; }
+        .about-text p { color: var(--text-muted); font-size: 1.1rem; margin-bottom: 25px; }
+        .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 30px; margin: 60px 0; }
+        .info-item { margin-bottom: 15px; padding-bottom: 15px; border-bottom: 1px solid var(--border); }
+        .info-item:last-child { border-bottom: none; }
+        .info-label { font-weight: 600; color: var(--primary); margin-bottom: 5px; }
+        .skill-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; }
+        .action-buttons { display: flex; gap: 20px; justify-content: center; margin: 60px 0; flex-wrap: wrap; }
+        .feed-container { margin: 60px 0; }
+        .feed-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 15px; }
+        .search-box {
+            padding: 12px 20px; background: var(--bg-glass); border: 1px solid var(--border);
+            border-radius: 50px; color: var(--text-main); font-family: 'Hind Siliguri', sans-serif;
+            width: 300px; max-width: 100%;
+        }
+        .feed-box {
+            height: 600px; overflow-y: auto; padding: 20px; background: var(--bg-glass);
+            border-radius: 20px; border: 1px solid var(--border);
+        }
+        .feed-box::-webkit-scrollbar { width: 8px; }
+        .feed-box::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); border-radius: 10px; }
+        .feed-box::-webkit-scrollbar-thumb { background: var(--primary); border-radius: 10px; }
+        .post-card {
+            background: var(--bg-card); border-radius: 15px; padding: 20px; margin-bottom: 20px;
+            border: 1px solid var(--border); animation: slideIn 0.5s ease;
+        }
+        @keyframes slideIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .post-header { display: flex; align-items: center; gap: 15px; margin-bottom: 15px; }
+        .post-avatar {
+            width: 45px; height: 45px; border-radius: 50%; background: var(--gradient);
+            display: flex; align-items: center; justify-content: center; font-weight: 700;
+        }
+        .post-meta { flex: 1; }
+        .post-date { font-size: 0.85rem; color: var(--text-muted); }
+        .post-content { margin: 15px 0; white-space: pre-wrap; }
+        .post-image { width: 100%; border-radius: 10px; margin: 10px 0; max-height: 500px; object-fit: cover; }
+        .youtube-thumb { position: relative; cursor: pointer; border-radius: 10px; overflow: hidden; }
+        .youtube-thumb::after {
+            content: '\f144'; font-family: 'Font Awesome 6 Free'; font-weight: 900;
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            font-size: 4rem; color: white; text-shadow: 0 0 20px rgba(0,0,0,0.8);
+        }
+        .post-actions { display: flex; gap: 20px; padding-top: 15px; border-top: 1px solid var(--border); }
+        .action-btn {
+            background: none; border: none; color: var(--text-muted); cursor: pointer;
+            display: flex; align-items: center; gap: 8px; font-family: 'Hind Siliguri', sans-serif;
+            transition: color 0.3s;
+        }
+        .action-btn:hover, .action-btn.liked { color: var(--secondary); }
+        .comments-section { margin-top: 15px; padding-top: 15px; border-top: 1px solid var(--border); display: none; }
+        .comments-section.active { display: block; }
+        .comment-form { display: grid; gap: 10px; margin-bottom: 15px; }
+        .comment-input {
+            padding: 10px; background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+            border-radius: 10px; color: var(--text-main); font-family: 'Hind Siliguri', sans-serif;
+        }
+        .comment { padding: 12px; background: rgba(255,255,255,0.03); border-radius: 10px; margin-bottom: 10px; }
+        .comment-author { font-weight: 600; color: var(--primary); margin-bottom: 5px; }
+        .social-section { margin: 60px 0; text-align: center; }
+        .social-icons { display: flex; justify-content: center; gap: 20px; flex-wrap: wrap; margin-top: 30px; }
+        .social-icon {
+            width: 60px; height: 60px; border-radius: 50%; background: var(--bg-glass);
+            border: 1px solid var(--border); display: flex; align-items: center; justify-content: center;
+            font-size: 1.5rem; color: var(--text-main); text-decoration: none; transition: all 0.3s ease;
+        }
+        .social-icon:hover { background: var(--gradient); transform: translateY(-5px) rotate(360deg); }
+        .admin-toggle {
+            position: fixed; bottom: 10px; right: 10px; width: 20px; height: 20px;
+            background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05);
+            border-radius: 50%; cursor: pointer; opacity: 0.3; transition: opacity 0.3s;
+        }
+        .admin-toggle:hover { opacity: 0.8; }
+        .admin-sidebar {
+            position: fixed; top: 0; right: -400px; width: 400px; height: 100vh;
+            background: var(--bg-dark); border-left: 1px solid var(--border);
+            z-index: 2000; transition: right 0.3s ease; overflow-y: auto;
+        }
+        .admin-sidebar.active { right: 0; }
+        .admin-header { padding: 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+        .admin-content { padding: 20px; }
+        .admin-section { margin-bottom: 30px; padding: 20px; background: var(--bg-glass); border-radius: 15px; }
+        .admin-section h3 { margin-bottom: 15px; color: var(--primary); }
+        .form-group { margin-bottom: 15px; }
+        .form-label { display: block; margin-bottom: 5px; font-weight: 500; }
+        .form-input, .form-textarea {
+            width: 100%; padding: 10px; background: rgba(255,255,255,0.05);
+            border: 1px solid var(--border); border-radius: 8px; color: var(--text-main);
+            font-family: 'Hind Siliguri', sans-serif;
+        }
+        .form-textarea { min-height: 100px; resize: vertical; }
+        .login-modal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8); display: none; align-items: center; justify-content: center; z-index: 3000;
+        }
+        .login-modal.active { display: flex; }
+        .login-box {
+            background: var(--bg-dark); padding: 40px; border-radius: 20px;
+            border: 1px solid var(--border); width: 90%; max-width: 400px;
+        }
+        .toast {
+            position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(100px);
+            background: var(--bg-glass); backdrop-filter: blur(10px); padding: 15px 30px;
+            border-radius: 50px; border: 1px solid var(--border); opacity: 0;
+            transition: all 0.3s ease; z-index: 4000;
+        }
+        .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+        .toast.success { border-color: var(--success); }
+        .toast.error { border-color: var(--danger); }
+        .scroll-top {
+            position: fixed; bottom: 30px; left: 30px; width: 50px; height: 50px;
+            background: var(--gradient); border-radius: 50%; display: flex; align-items: center;
+            justify-content: center; cursor: pointer; opacity: 0; transition: all 0.3s ease; z-index: 999;
+        }
+        .scroll-top.show { opacity: 1; }
+        .scroll-top:hover { transform: translateY(-5px); }
+        @media (max-width: 768px) {
+            .hero-content { grid-template-columns: 1fr; text-align: center; }
+            .profile-img { margin: 0 auto; }
+            .nav-links { display: none; }
+            .admin-sidebar { width: 100%; right: -100%; }
+            .section-title { font-size: 1.5rem; }
+            .info-grid { grid-template-columns: 1fr; }
+        }
+        .loader {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg-dark); display: flex; align-items: center; justify-content: center;
+            z-index: 9999; transition: opacity 0.5s;
+        }
+        .loader.hidden { opacity: 0; pointer-events: none; }
+        .loader-circle {
+            width: 50px; height: 50px; border: 3px solid var(--border);
+            border-top-color: var(--primary); border-radius: 50%; animation: spin 1s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div class="loader" id="loader"><div class="loader-circle"></div></div>
+
+    <nav class="navbar">
+        <div class="container">
+            <div class="nav-content">
+                <div class="logo" id="siteName">আমার ব্লগ</div>
+                <ul class="nav-links">
+                    <li><a href="#home">হোম</a></li>
+                    <li><a href="#about">পরিচিতি</a></li>
+                    <li><a href="#feed">নিউজ ফিড</a></li>
+                    <li><a href="#contact">যোগাযোগ</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <section class="hero" id="home">
+        <div class="container">
+            <div class="hero-content">
+                <div><img src="https://placehold.co/350x350/6366f1/ffffff?text=Profile" alt="Profile" class="profile-img" id="profileImage"></div>
+                <div class="about-text">
+                    <h2>আমার সম্পর্কে</h2>
+                    <p id="aboutText"></p>
+                    <button class="btn btn-primary" onclick="scrollToSection('feed')"><i class="fas fa-arrow-down"></i> নিউজ ফিড দেখুন</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="container" id="about">
+        <div class="info-grid">
+            <div class="glass-card"><h3 class="section-title">শিক্ষাগত যোগ্যতা</h3><div id="educationList"></div></div>
+            <div class="glass-card"><h3 class="section-title">বর্তমান কর্মস্থল</h3><div id="currentWorkplace"></div></div>
+            <div class="glass-card"><h3 class="section-title">কাজের অভিজ্ঞতা</h3><div id="jobExperience"></div></div>
+            <div class="glass-card"><h3 class="section-title">দক্ষতা</h3><div id="skillsList"></div></div>
+        </div>
+    </section>
+
+    <section class="container">
+        <div class="action-buttons">
+            <a href="#" class="btn btn-primary" id="teachingBtn" target="_blank"><i class="fas fa-chalkboard-teacher"></i> আমার শিক্ষাদান পদ্ধতি</a>
+            <a href="#" class="btn btn-primary" id="tuitionBtn" target="_blank"><i class="fas fa-book"></i> টিউশন</a>
+        </div>
+    </section>
+
+    <section class="container feed-container" id="feed">
+        <div class="feed-header">
+            <h2 class="section-title">নিউজ ফিড</h2>
+            <input type="text" class="search-box" id="searchFeed" placeholder="পোস্ট খুঁজুন...">
+        </div>
+        <div class="feed-box" id="feedBox"></div>
+    </section>
+
+    <section class="social-section" id="contact">
+        <div class="container">
+            <h2 class="section-title">যোগাযোগ করুন</h2>
+            <div class="social-icons" id="socialIcons"></div>
+        </div>
+    </section>
+
+    <div class="admin-toggle" onclick="showLoginModal()" title="Admin"></div>
+
+    <div class="admin-sidebar" id="adminSidebar">
+        <div class="admin-header">
+            <h2>অ্যাডমিন প্যানেল</h2>
+            <button class="btn btn-primary" onclick="closeAdmin()"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="admin-content">
+            <div class="admin-section">
+                <h3>সাইট সেটিংস</h3>
+                <div class="form-group"><label class="form-label">ওয়েবসাইট নাম</label><input type="text" class="form-input" id="adminSiteName"></div>
+                <div class="form-group"><label class="form-label">প্রোফাইল ছবি URL</label><input type="text" class="form-input" id="adminProfileImg"></div>
+                <div class="form-group"><label class="form-label">আমার সম্পর্কে</label><textarea class="form-textarea" id="adminAboutText"></textarea></div>
+                <button class="btn btn-primary" onclick="saveSiteSettings()">সেভ করুন</button>
+            </div>
+
+            <div class="admin-section">
+                <h3>শিক্ষাগত যোগ্যতা</h3>
+                <div id="adminEducation"></div>
+                <button class="btn btn-primary" onclick="addEducation()">+ যোগ করুন</button>
+            </div>
+
+            <div class="admin-section">
+                <h3>বর্তমান কর্মস্থল</h3>
+                <div class="form-group"><input type="text" class="form-input" id="adminWorkOrg" placeholder="প্রতিষ্ঠানের নাম"></div>
+                <div class="form-group"><input type="text" class="form-input" id="adminWorkPos" placeholder="পদবী"></div>
+                <div class="form-group"><input type="text" class="form-input" id="adminWorkAddr" placeholder="ঠিকানা"></div>
+                <div class="form-group"><input type="text" class="form-input" id="adminWorkDate" placeholder="যোগদানের তারিখ"></div>
+                <button class="btn btn-primary" onclick="saveWorkplace()">সেভ করুন</button>
+            </div>
+
+            <div class="admin-section">
+                <h3>কাজের অভিজ্ঞতা</h3>
+                <div id="adminJobs"></div>
+                <button class="btn btn-primary" onclick="addJob()">+ যোগ করুন</button>
+            </div>
+
+            <div class="admin-section">
+                <h3>দক্ষতা</h3>
+                <div id="adminSkills"></div>
+                <button class="btn btn-primary" onclick="addSkill()">+ যোগ করুন</button>
+            </div>
+
+            <div class="admin-section">
+                <h3>বাটন লিংক</h3>
+                <div class="form-group"><label class="form-label">শিক্ষাদান পদ্ধতি লিংক</label><input type="text" class="form-input" id="adminTeachingLink"></div>
+                <div class="form-group"><label class="form-label">টিউশন লিংক</label><input type="text" class="form-input" id="adminTuitionLink"></div>
+                <button class="btn btn-primary" onclick="saveButtonLinks()">সেভ করুন</button>
+            </div>
+
+            <div class="admin-section">
+                <h3>নিউজ ফিড পোস্ট</h3>
+                <div class="form-group">
+                    <select class="form-input" id="postType">
+                        <option value="text">টেক্সট পোস্ট</option>
+                        <option value="image">ছবি পোস্ট</option>
+                        <option value="youtube">ইউটিউব ভিডিও</option>
+                    </select>
+                </div>
+                <div class="form-group"><textarea class="form-textarea" id="postContent" placeholder="পোস্টের লেখা..."></textarea></div>
+                <div class="form-group"><input type="text" class="form-input" id="postMedia" placeholder="ছবি URL বা ইউটিউব লিংক"></div>
+                <button class="btn btn-primary" onclick="addPost()">পোস্ট করুন</button>
+            </div>
+
+            <div class="admin-section">
+                <h3>সোশ্যাল মিডিয়া লিংক</h3>
+                <div class="form-group"><input type="text" class="form-input" id="adminFacebook" placeholder="Facebook URL"></div>
+                <div class="form-group"><input type="text" class="form-input" id="adminYoutube" placeholder="YouTube URL"></div>
+                <div class="form-group"><input type="text" class="form-input" id="adminInstagram" placeholder="Instagram URL"></div>
+                <div class="form-group"><input type="text" class="form-input" id="adminWhatsapp" placeholder="WhatsApp Number"></div>
+                <div class="form-group"><input type="text" class="form-input" id="adminImo" placeholder="IMO Number"></div>
+                <div class="form-group"><input type="text" class="form-input" id="adminPhone" placeholder="Contact Number"></div>
+                <button class="btn btn-primary" onclick="saveSocialLinks()">সেভ করুন</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="login-modal" id="loginModal">
+        <div class="login-box">
+            <h2 style="margin-bottom: 20px;">অ্যাডমিন লগইন</h2>
+            <div class="form-group"><input type="password" class="form-input" id="adminPassword" placeholder="পাসওয়ার্ড দিন "></div>
+            <button class="btn btn-primary" style="width: 100%;" onclick="adminLogin()">লগইন</button>
+            <button class="btn" style="width: 100%; margin-top: 10px; background: var(--danger); color:white" onclick="closeLoginModal()">বন্ধ করুন</button>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+    <div class="scroll-top" id="scrollTop" onclick="scrollToTop()"><i class="fas fa-arrow-up"></i></div>
+
+<script>
+let siteData = {
+    siteName: 'আমার ব্লগ',
+    profileImage: 'https://placehold.co/350x350/6366f1/ffffff?text=Profile',
+    aboutText: 'আমি একজন ওয়েব ডেভেলপার এবং শিক্ষক। প্রযুক্তি ও শিক্ষা নিয়ে কাজ করতে ভালোবাসি। এই ব্লগে আমি আমার অভিজ্ঞতা, চিন্তাভাবনা এবং শিক্ষামূলক কন্টেন্ট শেয়ার করি।',
+    education: [{ degree: 'বিএসসি ইন কম্পিউটার সায়েন্স', institute: 'ঢাকা বিশ্ববিদ্যালয়', year: '২০২০' }],
+    workplace: { organization: 'টেক সলিউশন লিমিটেড', position: 'সিনিয়র ওয়েব ডেভেলপার', address: 'গুলশান, ঢাকা', joinDate: 'জানুয়ারি ২০২৩' },
+    jobs: [{ position: 'ওয়েব ডেভেলপার', organization: 'এবিসি কোম্পানি', address: 'ঢাকা', years: '২ বছর (২০২১-২০২৩)' }],
+    skills: [{ name: 'HTML/CSS', years: '৫ বছর' }, { name: 'JavaScript', years: '৪ বছর' }, { name: 'Teaching', years: '৫ বছর' }, { name: 'Quran Teaching', years: '৭ বছর' }],
+    buttons: { teaching: '#', tuition: '#' },
+    posts: [
+        {
+            id: 1,
+            type: 'text',
+            content: 'আমার ব্লগে আপনাকে স্বাগতম! এখানে আমি ওয়েব ডেভেলপমেন্ট, শিক্ষা এবং প্রযুক্তি নিয়ে নিয়মিত লিখব। সাথে থাকুন!',
+            media: '',
+            date: '২৫ এপ্রিল, ২০২৫',
+            likes: 12,
+            liked: false,
+            comments: [
+                { author: 'সাকিব', text: 'দারুণ উদ্যোগ ভাই!', date: '2025-04-25' },
+                { author: 'নুসরাত', text: 'নতুন পোস্টের অপেক্ষায় রইলাম', date: '2025-04-25' }
+            ]
+        },
+        {
+            id: 2,
+            type: 'image',
+            content: 'আজকের প্রজেক্ট - Glassmorphism ডিজাইন দিয়ে তৈরি করলাম এই পোর্টফোলিও। কেমন লাগলো?',
+            media: 'https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=800',
+            date: '২৪ এপ্রিল, ২০২৫',
+            likes: 8,
+            liked: false,
+            comments: []
+        },
+        {
+            id: 3,
+            type: 'youtube',
+            content: 'আমার নতুন টিউটোরিয়াল - JavaScript দিয়ে Interactive Website',
+            media: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+            date: '২৩ এপ্রিল, ২০২৫',
+            likes: 24,
+            liked: false,
+            comments: [{ author: 'রাফি', text: 'খুবই হেল্পফুল', date: '2025-04-23' }]
+        }
+    ],
+    social: { facebook: 'https://facebook.com', youtube: 'https://youtube.com', instagram: 'https://instagram.com', whatsapp: '8801700000000', imo: '#', phone: '01700000000' }
+};
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadData();
+    renderAll();
+    setTimeout(() => document.getElementById('loader').classList.add('hidden'), 800);
+    document.getElementById('searchFeed').addEventListener('input', e => renderPosts(e.target.value));
+});
+
+function loadData() {
+    try {
+        const saved = localStorage.getItem('blogData');
+        if (saved) siteData = JSON.parse(saved);
+    } catch(e) {
+        console.warn('Data load failed');
+    }
+}
+function saveData() {
+    localStorage.setItem('blogData', JSON.stringify(siteData));
+}
+function renderAll() {
+    renderSiteInfo(); renderEducation(); renderWorkplace(); renderJobs();
+    renderSkills(); renderButtons(); renderPosts(); renderSocial();
+}
+function renderSiteInfo() {
+    document.getElementById('siteName').innerText = siteData.siteName;
+    document.getElementById('profileImage').src = siteData.profileImage;
+    document.getElementById('aboutText').innerText = siteData.aboutText;
+    document.title = siteData.siteName;
+}
+function renderEducation() {
+    document.getElementById('educationList').innerHTML = siteData.education.map(edu => `
+        <div class="info-item"><div class="info-label">${edu.degree}</div><div>${edu.institute} - ${edu.year}</div></div>
+    `).join('');
+}
+function renderWorkplace() {
+    const wp = siteData.workplace;
+    document.getElementById('currentWorkplace').innerHTML = `
+        <div class="info-item"><div class="info-label">প্রতিষ্ঠান</div><div>${wp.organization}</div></div>
+        <div class="info-item"><div class="info-label">পদবী</div><div>${wp.position}</div></div>
+        <div class="info-item"><div class="info-label">ঠিকানা</div><div>${wp.address}</div></div>
+        <div class="info-item"><div class="info-label">যোগদান</div><div>${wp.joinDate}</div></div>`;
+}
+function renderJobs() {
+    document.getElementById('jobExperience').innerHTML = siteData.jobs.map(job => `
+        <div class="info-item"><div class="info-label">${job.position}</div><div>${job.organization}, ${job.address}</div><div>${job.years}</div></div>
+    `).join('');
+}
+function renderSkills() {
+    document.getElementById('skillsList').innerHTML = siteData.skills.map(skill => `
+        <div class="skill-item"><span>${skill.name}</span><span>${skill.years}</span></div>
+    `).join('');
+}
+function renderButtons() {
+    document.getElementById('teachingBtn').href = siteData.buttons.teaching;
+    document.getElementById('tuitionBtn').href = siteData.buttons.tuition;
+}
+function renderSocial() {
+    const s = siteData.social;
+    document.getElementById('socialIcons').innerHTML = `
+        <a href="${s.facebook}" class="social-icon" target="_blank"><i class="fab fa-facebook-f"></i></a>
+        <a href="${s.youtube}" class="social-icon" target="_blank"><i class="fab fa-youtube"></i></a>
+        <a href="${s.instagram}" class="social-icon" target="_blank"><i class="fab fa-instagram"></i></a>
+        <a href="https://wa.me/${s.whatsapp}" class="social-icon" target="_blank"><i class="fab fa-whatsapp"></i></a>
+        <a href="${s.imo}" class="social-icon" target="_blank"><i class="fas fa-comment-dots"></i></a>
+        <a href="tel:${s.phone}" class="social-icon"><i class="fas fa-phone"></i></a>`;
+}
+
+function getYouTubeId(url) {
+    const match = url.match(/(?:youtube\.com.*(?:v=|embed\/)|youtu\.be\/)([^&\?\/]+)/);
+    return match ? match[1] : '';
+}
+function renderPosts(filter = '') {
+    const feedBox = document.getElementById('feedBox');
+    let posts = [...siteData.posts].reverse();
+    if (filter) posts = posts.filter(p => p.content.toLowerCase().includes(filter.toLowerCase()));
+    
+    if (posts.length === 0) {
+        feedBox.innerHTML = '<p style="text-align:center; color:var(--text-muted); padding-top:40px;">কোনো পোস্ট পাওয়া যায়নি</p>';
+        return;
+    }
+    
+    feedBox.innerHTML = posts.map(post => {
+        const ytId = getYouTubeId(post.media || '');
+        const mediaHtml = post.type === 'image' && post.media 
+            ? `<img src="${post.media}" class="post-image" alt="post" onerror="this.style.display='none'">`
+            : post.type === 'youtube' && post.media && ytId
+            ? `<div class="youtube-thumb" onclick="window.open('${post.media}','_blank')"><img src="https://img.youtube.com/vi/${ytId}/hqdefault.jpg" class="post-image" alt="youtube"></div>`
+            : '';
+        
+        return `
+        <div class="post-card">
+            <div class="post-header">
+                <div class="post-avatar">${siteData.siteName.charAt(0)}</div>
+                <div class="post-meta">
+                    <div style="font-weight:600">${siteData.siteName}</div>
+                    <div class="post-date">${post.date}</div>
+                </div>
+            </div>
+            <div class="post-content">${post.content.replace(/\n/g,'<br>')}</div>
+            ${mediaHtml}
+            <div class="post-actions">
+                <button class="action-btn ${post.liked ? 'liked' : ''}" onclick="toggleLike(${post.id})">
+                    <i class="fas fa-heart"></i> <span>${post.likes}</span> লাইক
+                </button>
+                <button class="action-btn" onclick="toggleComments(${post.id})">
+                    <i class="fas fa-comment"></i> <span>${post.comments.length}</span> কমেন্ট
+                </button>
+            </div>
+            <div class="comments-section" id="comments-${post.id}">
+                <div class="comment-form">
+                    <input class="comment-input" id="commentName-${post.id}" placeholder="আপনার নাম">
+                    <input class="comment-input" id="commentText-${post.id}" placeholder="কমেন্ট লিখুন...">
+                    <button class="btn btn-primary" style="padding:8px 20px; width:fit-content" onclick="submitComment(${post.id})">পাঠান</button>
+                </div>
+                <div>
+                    ${post.comments.map(c => `<div class="comment"><div class="comment-author">${c.author}</div><div>${c.text}</div></div>`).join('')}
+                </div>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+function addPost() {
+    const type = document.getElementById('postType').value;
+    const content = document.getElementById('postContent').value.trim();
+    const media = document.getElementById('postMedia').value.trim();
+    
+    if (!content) { showToast('পোস্টের লেখা দিন', 'error'); return; }
+    if (type !== 'text' && !media) { showToast('ছবি URL বা YouTube লিংক দিন', 'error'); return; }
+    
+    const post = {
+        id: Date.now(),
+        type, content, media,
+        date: new Date().toLocaleString('bn-BD', { dateStyle: 'medium', timeStyle: 'short' }),
+        likes: 0, liked: false, comments: []
+    };
+    siteData.posts.push(post);
+    saveData();
+    renderPosts();
+    document.getElementById('postContent').value = '';
+    document.getElementById('postMedia').value = '';
+    showToast('পোস্ট প্রকাশিত হয়েছে!', 'success');
+}
+
+function toggleLike(id) {
+    const post = siteData.posts.find(p => p.id === id);
+    if (!post) return;
+    post.liked = !post.liked;
+    post.likes += post.liked ? 1 : -1;
+    if (post.likes < 0) post.likes = 0;
+    saveData();
+    renderPosts(document.getElementById('searchFeed').value);
+}
+
+function toggleComments(id) {
+    document.getElementById(`comments-${id}`).classList.toggle('active');
+}
+
+function submitComment(id) {
+    const name = document.getElementById(`commentName-${id}`).value.trim();
+    const text = document.getElementById(`commentText-${id}`).value.trim();
+    if (!name || !text) { showToast('নাম ও কমেন্ট লিখুন', 'error'); return; }
+    
+    const post = siteData.posts.find(p => p.id === id);
+    post.comments.push({ author: name, text, date: new Date().toISOString() });
+    saveData();
+    renderPosts(document.getElementById('searchFeed').value);
+    setTimeout(() => document.getElementById(`comments-${id}`)?.classList.add('active'), 50);
+    showToast('কমেন্ট যোগ হয়েছে', 'success');
+}
+
+function showToast(msg, type='success') {
+    const toast = document.getElementById('toast');
+    toast.innerText = msg;
+    toast.className = `toast show ${type}`;
+    setTimeout(() => toast.className = 'toast', 3000);
+}
+function scrollToSection(id) { document.getElementById(id).scrollIntoView({ behavior: 'smooth' }); }
+function scrollToTop() { window.scrollTo({ top: 0, behavior: 'smooth' }); }
+window.addEventListener('scroll', () => {
+    document.getElementById('scrollTop').classList.toggle('show', window.scrollY > 300);
+});
+function showLoginModal() { document.getElementById('loginModal').classList.add('active'); }
+function closeLoginModal() { document.getElementById('loginModal').classList.remove('active'); }
+function adminLogin() {
+    if (document.getElementById('adminPassword').value === 'N@fiz123') {
+        closeLoginModal();
+        document.getElementById('adminSidebar').classList.add('active');
+        populateAdmin();
+        document.getElementById('adminPassword').value = '';
+    } else { showToast('ভুল পাসওয়ার্ড!', 'error'); }
+}
+function closeAdmin() { document.getElementById('adminSidebar').classList.remove('active'); }
+
+function populateAdmin() {
+    document.getElementById('adminSiteName').value = siteData.siteName;
+    document.getElementById('adminProfileImg').value = siteData.profileImage;
+    document.getElementById('adminAboutText').value = siteData.aboutText;
+    const w = siteData.workplace;
+    document.getElementById('adminWorkOrg').value = w.organization;
+    document.getElementById('adminWorkPos').value = w.position;
+    document.getElementById('adminWorkAddr').value = w.address;
+    document.getElementById('adminWorkDate').value = w.joinDate;
+    document.getElementById('adminTeachingLink').value = siteData.buttons.teaching;
+    document.getElementById('adminTuitionLink').value = siteData.buttons.tuition;
+    const s = siteData.social;
+    document.getElementById('adminFacebook').value = s.facebook;
+    document.getElementById('adminYoutube').value = s.youtube;
+    document.getElementById('adminInstagram').value = s.instagram;
+    document.getElementById('adminWhatsapp').value = s.whatsapp;
+    document.getElementById('adminImo').value = s.imo;
+    document.getElementById('adminPhone').value = s.phone;
+    renderAdminEducation(); renderAdminJobs(); renderAdminSkills();
+}
+function saveSiteSettings() {
+    siteData.siteName = document.getElementById('adminSiteName').value;
+    siteData.profileImage = document.getElementById('adminProfileImg').value;
+    siteData.aboutText = document.getElementById('adminAboutText').value;
+    saveData(); renderSiteInfo(); showToast('সাইট সেটিংস সেভ হয়েছে', 'success');
+}
+function renderAdminEducation() {
+    document.getElementById('adminEducation').innerHTML = siteData.education.map((e,i) => `
+        <div style="border:1px solid var(--border);padding:10px;border-radius:8px;margin-bottom:10px">
+            <input class="form-input" value="${e.degree}" placeholder="ডিগ্রি" oninput="siteData.education[${i}].degree=this.value; saveData(); renderEducation()">
+            <input class="form-input" style="margin-top:5px" value="${e.institute}" placeholder="প্রতিষ্ঠান" oninput="siteData.education[${i}].institute=this.value; saveData(); renderEducation()">
+            <input class="form-input" style="margin-top:5px" value="${e.year}" placeholder="বছর" oninput="siteData.education[${i}].year=this.value; saveData(); renderEducation()">
+            <button class="btn" style="background:var(--danger);color:white;margin-top:5px;padding:6px 12px" onclick="deleteEducation(${i})">ডিলিট</button>
+        </div>`).join('');
+}
+function addEducation() { siteData.education.push({degree:'',institute:'',year:''}); saveData(); renderAdminEducation(); renderEducation(); }
+function deleteEducation(i) { siteData.education.splice(i,1); saveData(); renderAdminEducation(); renderEducation(); }
+
+function saveWorkplace() {
+    siteData.workplace = {
+        organization: document.getElementById('adminWorkOrg').value,
+        position: document.getElementById('adminWorkPos').value,
+        address: document.getElementById('adminWorkAddr').value,
+        joinDate: document.getElementById('adminWorkDate').value
+    };
+    saveData(); renderWorkplace(); showToast('কর্মস্থল আপডেট হয়েছে', 'success');
+}
+function renderAdminJobs() {
+    document.getElementById('adminJobs').innerHTML = siteData.jobs.map((j,i) => `
+        <div style="border:1px solid var(--border);padding:10px;border-radius:8px;margin-bottom:10px">
+            <input class="form-input" value="${j.position}" placeholder="পদবী" oninput="siteData.jobs[${i}].position=this.value; saveData(); renderJobs()">
+            <input class="form-input" style="margin-top:5px" value="${j.organization}" placeholder="প্রতিষ্ঠান" oninput="siteData.jobs[${i}].organization=this.value; saveData(); renderJobs()">
+            <input class="form-input" style="margin-top:5px" value="${j.address}" placeholder="ঠিকানা" oninput="siteData.jobs[${i}].address=this.value; saveData(); renderJobs()">
+            <input class="form-input" style="margin-top:5px" value="${j.years}" placeholder="সময়কাল" oninput="siteData.jobs[${i}].years=this.value; saveData(); renderJobs()">
+            <button class="btn" style="background:var(--danger);color:white;margin-top:5px;padding:6px 12px" onclick="deleteJob(${i})">ডিলিট</button>
+        </div>`).join('');
+}
+function addJob() { siteData.jobs.push({position:'',organization:'',address:'',years:''}); saveData(); renderAdminJobs(); renderJobs(); }
+function deleteJob(i) { siteData.jobs.splice(i,1); saveData(); renderAdminJobs(); renderJobs(); }
+
+function renderAdminSkills() {
+    document.getElementById('adminSkills').innerHTML = siteData.skills.map((s,i) => `
+        <div style="display:flex;gap:5px;margin-bottom:8px">
+            <input class="form-input" value="${s.name}" placeholder="দক্ষতা" oninput="siteData.skills[${i}].name=this.value; saveData(); renderSkills()">
+            <input class="form-input" value="${s.years}" placeholder="বছর" oninput="siteData.skills[${i}].years=this.value; saveData(); renderSkills()">
+            <button class="btn" style="background:var(--danger);color:white;padding:6px 10px" onclick="deleteSkill(${i})">×</button>
+        </div>`).join('');
+}
+function addSkill() { siteData.skills.push({name:'',years:''}); saveData(); renderAdminSkills(); renderSkills(); }
+function deleteSkill(i) { siteData.skills.splice(i,1); saveData(); renderAdminSkills(); renderSkills(); }
+
+function saveButtonLinks() {
+    siteData.buttons.teaching = document.getElementById('adminTeachingLink').value;
+    siteData.buttons.tuition = document.getElementById('adminTuitionLink').value;
+    saveData(); renderButtons(); showToast('বাটন লিংক সেভ হয়েছে', 'success');
+}
+function saveSocialLinks() {
+    siteData.social = {
+        facebook: document.getElementById('adminFacebook').value,
+        youtube: document.getElementById('adminYoutube').value,
+        instagram: document.getElementById('adminInstagram').value,
+        whatsapp: document.getElementById('adminWhatsapp').value,
+        imo: document.getElementById('adminImo').value,
+        phone: document.getElementById('adminPhone').value
+    };
+    saveData(); renderSocial(); showToast('সোশ্যাল লিংক সেভ হয়েছে', 'success');
+}
+</script>
+</body>
+</html>
